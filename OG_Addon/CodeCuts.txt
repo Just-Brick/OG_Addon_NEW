@@ -1,0 +1,43 @@
+﻿                //if (ControllerHelper.networkClient == null)
+                //{
+                //    GameObject gameObject = GameObject.FindGameObjectWithTag("NetworkClient");
+                //    if (gameObject != null)
+                //    {
+                //        ControllerHelper.networkClient = gameObject.GetComponent<NetworkClient>();
+                //        if (ControllerHelper.networkClient == null)
+                //        {
+                            
+                //        }
+                //    }
+                //    else
+                //    {
+                //        MelonLogger.Error("Failed to find NetworkClient. Please, restart the game");
+                //        return false;
+                //    }
+
+                //    if (ControllerHelper.networkClient.InitNetworkClient()) 
+                //    {
+                        
+                //        __instance.OnUserLoginSuccess("debug");
+                //    }
+                //    else
+                //    {
+                //        MelonLogger.Error("NetworkClient init Fail.");
+                //    }
+                //}
+                //else
+                //{
+                    
+                //}
+                //return false;
+
+               // achievements export
+                var achievements = StaticPlayer.playerData.achievementState.achievementData;
+                for (int i = 0; i < achievements.Count; i++)
+                {
+                    Msg("\t" + (PlayerData.Achievement)i);
+                    for (int j = 0; j < achievements[i].GetMaxLevel(); j++)
+                    {
+                        Msg($"[Lvl {j + 1}] Required: {achievements[i].GetAmountRequirement(j)}, Rewarded: {achievements[i].GetReward(j).amount}, xpGiven: {achievements[i].GetReward(j).xpGiven}");
+                    }
+                }
