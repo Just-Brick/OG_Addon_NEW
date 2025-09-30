@@ -4,6 +4,7 @@ using Il2CppKernys.Bson;
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using OG_Addon.Extensions;
 using System.Linq;
 using System.Collections.Generic;
 
@@ -124,11 +125,18 @@ namespace OG_Addon.Patches
             }
         }
 
-        [HarmonyPatch(typeof(MainMenuPersonal), nameof(MainMenuPersonal.ChangePasswordClicked))]
-        private static class MainMenuPersonal_ChangePassword
+        [HarmonyPatch(typeof(UserIdent), nameof(UserIdent.ChangePassword))]
+        private static class UserIdent_ChangePassword
         {
-            private static bool Prefix()
+            private static bool Prefix(string username, string oldPassword, string newPassword)
             {
+                OutgoingMessages.AddOneMessageToList(new BSONObject()
+                {
+                    ["ID"] = "ChangePassword",
+                    ["val0"] = Cryptography.ComputeHash_MD5(oldPassword),
+                    ["val1"] = Cryptography.ComputeHash_MD5(newPassword),
+                });
+                LoadingScreenController.ShowLoading("SAVING_TO_SERVER".Localize());
                 return false;
             }
         }
@@ -227,8 +235,51 @@ namespace OG_Addon.Patches
                 if (buyItempackUI != null)
                 {
                     buyItempackUI.buyButtonText.text = PatchedUtils.ParseCents(shopNode.localizedPrice);
+                    buyItempackUI.bytecoinIcon.sprite = ControllerHelper.genericStorage.GetSpriteForUI(Globals.LockPart, BlockDirection.None);
                     buyItempackUI.bytecoinIcon.gameObject.SetActive(true);
+
+                    RectTransform rectTransform = buyItempackUI.bytecoinIcon.rectTransform;
+                    Vector2 savedSize = rectTransform.sizeDelta;
+
+                    rectTransform.sizeDelta = savedSize;
+                    rectTransform.localScale = new Vector3(2.3f, 2.3f, 1f);
                 }
+            }
+        }
+
+        [HarmonyPatch(typeof(MainMenuShopLogic), nameof(MainMenuShopLogic.ShowItemPackBuyWindow))]
+        private static class MainMenuShopLogic_ShowItemPackBuyWindow
+        {
+            private static void Postfix(ShopNode shopNode)
+            {
+                if (!shopNode.isIAP()) return;
+                var buyItempackUI = UnityEngine.Object.FindObjectOfType<BuyItempackUI>();
+                if (buyItempackUI != null)
+                {
+                    buyItempackUI.buyButtonText.text = PatchedUtils.ParseCents(shopNode.localizedPrice);
+                    buyItempackUI.bytecoinIcon.sprite = ControllerHelper.genericStorage.GetSpriteForUI(Globals.LockPart, BlockDirection.None);
+                    buyItempackUI.bytecoinIcon.gameObject.SetActive(true);
+
+                    RectTransform rectTransform = buyItempackUI.bytecoinIcon.rectTransform;
+                    Vector2 savedSize = rectTransform.sizeDelta;
+
+                    rectTransform.sizeDelta = savedSize;
+                    rectTransform.localScale = new Vector3(2.3f, 2.3f, 1f);
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(MainMenuShopLogic.BytecoinStoreButtonItem), nameof(MainMenuShopLogic.BytecoinStoreButtonItem.ShowConfirmPurchase))]
+        private static class BytecoinStoreButtonItem_ShowConfirmPurchase
+        {
+            private static void Postfix(ItemPacks.ByteCoinShopItem item)
+            {
+                var buyItempackUI = UnityEngine.Object.FindObjectOfType<BuyItempackUI>();
+                buyItempackUI.bytecoinIcon.sprite = ControllerHelper.uiSpriteStorage.GetStoreImages(UISpriteStorage.StoreSprites.ByteCoins).sprite;
+                RectTransform rectTransform = buyItempackUI.bytecoinIcon.rectTransform;
+                Vector2 savedSize = rectTransform.sizeDelta; 
+                rectTransform.sizeDelta = savedSize;
+                rectTransform.localScale = new Vector3(1.5f, 1.5f, 1f);
             }
         }
 
@@ -237,24 +288,43 @@ namespace OG_Addon.Patches
         {
             private static void Postfix(MainMenuShopButtonScript __instance, ShopNode node)
             {
-                if (node.isIAP() && !node.IsByteCoins() && !node.IsAd())
+                if (node.IsByteCoins())
+                {
+                    var image = __instance.priceDiamondIcon.GetComponent<Image>();
+                    image.sprite = ControllerHelper.uiSpriteStorage.GetStoreImages(UISpriteStorage.StoreSprites.Gem).sprite;
+                    RectTransform rectTransform = image.GetComponent<RectTransform>();
+                    Vector2 savedSize = rectTransform.sizeDelta;
+                    rectTransform.sizeDelta = savedSize;
+                    rectTransform.localScale = new Vector3(5f, 5f, 1f);
+                }
+                else if (node.isIAP() && !node.IsByteCoins() && !node.IsAd())
                 {
                     __instance.textmeshLabelPrice.text = PatchedUtils.ParseCents(node.localizedPrice);
                     __instance.textmeshLabelPrice.alignment = Il2CppTMPro.TextAlignmentOptions.Right;
                     __instance.priceDiamondIcon.gameObject.SetActive(true);
 
                     var image = __instance.priceDiamondIcon.GetComponent<Image>();
-                    //image.preserveAspect = true;
-
                     RectTransform rectTransform = image.GetComponent<RectTransform>();
                     Vector2 savedSize = rectTransform.sizeDelta;
 
-                    image.sprite = ControllerHelper.uiSpriteStorage.GetStoreImages(UISpriteStorage.StoreSprites.ByteCoins).sprite;
+                    image.sprite = ControllerHelper.genericStorage.GetSpriteForUI(Globals.LockPart, BlockDirection.None);
                     rectTransform.sizeDelta = savedSize;
-                    rectTransform.localScale = new Vector3(2.9f, 2.9f, 1f);
+                    rectTransform.localScale = new Vector3(1.2f, 1.2f, 1f);
                 }
             }
         }
+        
+        [HarmonyPatch(typeof(UserIdent), nameof(UserIdent.ConnectCognito))]
+        private static class UserIdent_ConnectCognito
+        {
+            private static bool Prefix()
+            {
+                UserIdent.LogOut();
+                return false;
+            }
+        }
+
+
 
         //[HarmonyPatch(typeof(SteamGameManager), nameof(SteamGameManager.StartIapPurchase))]
         //private static class SteamGameManager_EmulateIAP

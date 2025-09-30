@@ -1,7 +1,5 @@
 ﻿using System.Collections.Generic;
 using Il2CppKernys.Bson;
-using MongoDB.Bson;
-using MongoDB.Bson.Serialization;
 
 namespace OG_Addon
 {
@@ -26,11 +24,11 @@ namespace OG_Addon
             "{0} was absorbed by the program",
         };
 
-        public static BSONObject ToBson(string json)
-        {
-            BsonDocument bsonDocument = BsonSerializer.Deserialize<BsonDocument>(json);
-            var bytes = bsonDocument.ToBson();
-            return SimpleBSON.Load(bsonDocument.ToBson());
-        }
+        //public static BSONObject ToBson(string json)
+        //{
+        //    BsonDocument bsonDocument = BsonSerializer.Deserialize<BsonDocument>(json);
+        //    var bytes = bsonDocument.ToBson();
+        //    return SimpleBSON.Load(bsonDocument.ToBson());
+        //}
     }
 }

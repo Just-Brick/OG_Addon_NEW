@@ -1,12 +1,10 @@
 ﻿using HarmonyLib;
 using Il2Cpp;
+using Il2CppBasicTypes;
+using Il2CppKernys.Bson;
 using System;
 using UnityEngine;
-using UnityEngine.UI;
-using Il2CppBasicTypes;
-using System.Linq;
 using static Il2Cpp.UISpriteStorage;
-using System.Text;
 
 namespace OG_Addon.Patches
 {
@@ -51,31 +49,13 @@ namespace OG_Addon.Patches
         {
             private static void Prefix(ref ChatMessage msg)
             {
+                if (!StaticPlayer.playerData?.IsPlayerCurrentlyModOrAdmin() ?? true) return;
                 if (msg.channel.Length > 0 && msg.channel[0] != '#' && (msg.channelType == 1 || msg.channelType == 2 || msg.channelType == 3) && !msg.message.Contains("(" + msg.channel + ")") && msg.nick != StaticPlayer.theRealPlayername)
                 {
                     msg.message = msg.message + " (" + msg.channel + ")";
                 }
             }
         }
-
-        //[HarmonyPatch(typeof(TextBubble), "Show", new Type[]
-        //{
-        //    typeof(string),
-        //    typeof(Action)
-        //})]
-        //private static class TextBubble_Show
-        //{
-        //    private static void Prefix(ref string bubbleText, Action doAfterTween = null)
-        //    {
-        //        // Diploma fix
-        //        bubbleText = bubbleText.Replace("<size=-10>", "</size>");
-        //        // Text size anticrasher
-        //        if (bubbleText.ToLower().Contains("size=-"))
-        //        {
-        //            bubbleText = "<noparse>" + bubbleText;
-        //        }
-        //    }
-        //}
 
         [HarmonyPatch(typeof(ChatUI), "Submit")]
         private static class CommandHandler
@@ -181,12 +161,52 @@ namespace OG_Addon.Patches
         {
             private static void Prefix(ref World.BlockType blockType)
             {
-                if (ConfigData.IsBlockLockWorld(blockType) && blockType != World.BlockType.LockWorldNoob)
-                    blockType = World.BlockType.SoilBlock;
-                else if (blockType == World.BlockType.LockPart)
-                    blockType = World.BlockType.SoilBlock;
+                //if (ConfigData.IsBlockLockWorld(blockType) && blockType != World.BlockType.LockWorldNoob)
+                //    blockType = World.BlockType.SoilBlock;
+                if (blockType == World.BlockType.SuitUnelias)
+                    blockType = World.BlockType.WeaponSwordAdminMidnightWalker;
             }
         }
+
+        [HarmonyPatch(typeof(RootUI), "OnOrOffMenu", typeof(Il2CppSystem.Type))]
+        private static class RootUI_Show
+        {
+            private static readonly Il2CppSystem.Type type_AuctionHousePopupUI = Il2CppInterop.Runtime.Il2CppType.Of<AuctionHousePopupUI>();
+            private static void Postfix(Il2CppSystem.Type menuToOnOrOff)
+            {
+                if (menuToOnOrOff == type_AuctionHousePopupUI)
+                {
+                    var ui = UnityEngine.Object.FindObjectOfType<AuctionHousePopupUI>();
+                    var bg = ui.transform.FindChild("Content").FindChild("BodyBG").FindChild("RemoveBuyGroup").FindChild("PriceLabelBG").FindChild("PriceLabel").GetComponent<Il2CppTMPro.TextMeshProUGUI>();
+                    bg.text = bg.text.Replace("<#FFBE22>", "<#FFBE22><b>");
+                    bg.text = bg.text.Replace("</color>", "</b></color>");
+                    bg.text = bg.text.Replace("Buy this item for", "Buy for");
+                    bg.text = bg.text.Replace("Sell this item for", "Sell for");
+                    if (AuctionHousePopupUI.itemAmount > 1) bg.text = bg.text.Insert(bg.text.IndexOf("</color>"), $" (1/{ui.GetUnitPriceString()})");
+
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(WorldController), "GetTrapFrequencyFixedUpdateCount", typeof(Vector2i))]
+        private static class WC_TrapACrasher
+        {
+            private static bool Prefix(ref int __result, ref Vector2i mapPoint)
+            {
+                BSONValue fType = Globals.world.worldItemsData[mapPoint.x][mapPoint.y].GetAsBSON()["trapFrequencyType"].int32Value;
+                if (fType < 0 || fType > 4)
+                {
+                    __result = 1;
+                    return false;
+                }
+                else
+                    return true;
+            }
+        }
+
+
+
+
 
         //[HarmonyPatch(typeof(WorldButtonsUI), nameof(WorldButtonsUI.SetButtonImageAndTextBasedOnBlockType))]
 

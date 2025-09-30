@@ -1,20 +1,12 @@
-﻿using System;
-using Il2Cpp;
+﻿using Il2Cpp;
 using MelonLoader;
 using OG_Addon.WorldEditor;
 using UnityEngine;
-using static OG_Addon.Globals;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using Il2CppKernys.Bson;
 
 namespace OG_Addon
 {
     public class Main : MelonMod
     {
-        public static BSONObject sBson = null;
-
         public override void OnLateInitializeMelon()
         {
             UserIdent.IdentityPoolId = string.Empty;
@@ -39,26 +31,20 @@ namespace OG_Addon
         public override void OnApplicationStart()
         {
             Patches.ResourcePatcher.LoadLocalResourcesCSV();
-
         }
-        public static bool DEBUG_keysniffer = default;
+        //public static bool DEBUG_keysniffer = default;
         public override void OnUpdate()
         {
             ShortcutHandler.ScortcutUpdate();
 
-            if (Input.GetKeyDown(KeyCode.F7))
-            {
-
-            }
-
-            if (Input.GetKey(KeyCode.RightShift) && Input.GetKeyDown(KeyCode.F12))
-            {
-                DEBUG_keysniffer = !DEBUG_keysniffer; //keysniffer is not keylogger dude, its for getting BSONObject keys in Dictionary
-                if (rootUI != null)
-                {
-                    InfoPopupUI.SetupInfoPopup("Key sniffer", $"Active: {DEBUG_keysniffer}");
-                    rootUI.OnOrOffMenu(Il2CppInterop.Runtime.Il2CppType.Of<InfoPopupUI>());
-                }
+            //if (Input.GetKey(KeyCode.RightShift) && Input.GetKeyDown(KeyCode.F12))
+            //{
+                //DEBUG_keysniffer = !DEBUG_keysniffer; //keysniffer is not keylogger dude, its for getting BSONObject keys in Dictionary
+                //if (rootUI != null)
+                //{
+                //    InfoPopupUI.SetupInfoPopup("Key sniffer", $"Active: {DEBUG_keysniffer}");
+                //    rootUI.OnOrOffMenu(Il2CppInterop.Runtime.Il2CppType.Of<InfoPopupUI>());
+                //}
                 //int c = 0;
                 //StringBuilder text = new StringBuilder();
                 //for (World.BlockType i = 0; i < World.BlockType.END_OF_THE_ENUM; i++)
@@ -156,7 +142,7 @@ namespace OG_Addon
                 //        }
                 //    }
                 //}
-            }
+            //}
         }
 
         public override void OnSceneWasUnloaded(int buildIndex, string sceneName)
@@ -175,8 +161,8 @@ namespace OG_Addon
             if (EditorLogic.IsRunning() && EditorLogic.IsSelecting() && Input.GetMouseButton(0))
             {
                 Rect rect = EditorLogic.GetSelectionScreenRect();
-                UI.DrawScreenRect(rect, new Color(0.8f, 0.8f, 1f, 0.25f));
-                UI.DrawScreenRectBorder(rect, 2, new Color(0.8f, 0.8f, 1f));
+                UI.UI.DrawScreenRect(rect, new Color(0.8f, 0.8f, 1f, 0.25f));
+                UI.UI.DrawScreenRectBorder(rect, 2, new Color(0.8f, 0.8f, 1f));
             }
         }
     }

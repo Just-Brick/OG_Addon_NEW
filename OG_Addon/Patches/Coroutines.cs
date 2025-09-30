@@ -11,7 +11,6 @@ namespace OG_Addon
     {
         public IEnumerator DownloadAndPlayAudio(string url, AudioType audioType)
         {
-            //UnityWebRequest www = UnityWebRequestMultimedia.GetAudioClip(new Il2CppSystem.Uri(url), audioType); // Убедитесь, что используете правильный AudioType
             UnityWebRequest www = UnityWebRequest.Get(url);
             yield return www.SendWebRequest();
 
@@ -29,11 +28,10 @@ namespace OG_Addon
                     AudioClip audioClip = WebRequestWWW.InternalCreateAudioClipUsingDH(www.downloadHandler, www.url, true, false, audioType);
                     cachedAudio.Add(url, audioClip);
                     MelonLogger.Msg("Audio download success!");
-                    ControllerHelper.audioManager.PlayAudio(audioClip, ControllerHelper.audioManager.musicVolume, 1, 0, -1, AudioManager.AudioMixerType.SFX, 100, Fake3DAudioDistance.Long);
+                    ControllerHelper.audioManager.PlayAudio(audioClip, ControllerHelper.audioManager.musicVolume, 1, 0, -1, AudioManager.AudioMixerType.SFX, ConfigData.sfxVolume, Fake3DAudioDistance.Long);
                 }
             }
 
-            // Освобождаем ресурсы
             www.Dispose();
         }
     }

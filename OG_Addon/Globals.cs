@@ -29,5 +29,6 @@ namespace OG_Addon
 
 
         public static readonly string discordInviteUrl = "https://discord.gg/wERwkVUASU";
+        public static readonly PlayerData.InventoryKey LockPart = new PlayerData.InventoryKey(World.BlockType.LockPart, PlayerData.InventoryItemType.Throwable); 
     }
 }

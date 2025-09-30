@@ -39,5 +39,10 @@ namespace OG_Addon.Extensions
                 return false;
             }
         }
+
+        public static string Localize(this string localizationKey)
+        {
+            return TextManager.GetLocalizedText(localizationKey);
+        }
     }
 }

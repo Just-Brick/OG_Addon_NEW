@@ -181,12 +181,15 @@ namespace OG_Addon
                     orders.PreviousPageButtonPressed();
                 }
             }
-            else if (Input.GetKeyDown((KeyCode)32) || Input.GetKeyDown((KeyCode)13))
+            else if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))
             {
                 OpenItemPackUI openItemPackUI = FindObjectOfType<OpenItemPackUI>();
                 if (openItemPackUI != null)
                 {
-                    openItemPackUI.ReBuy();
+                    if (!LoadingScreenController.instance.IsLoading())
+                    {
+                        openItemPackUI.ReBuy();
+                    }
                 }
             }
 

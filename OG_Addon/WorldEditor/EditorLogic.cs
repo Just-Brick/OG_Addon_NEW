@@ -70,6 +70,7 @@ namespace OG_Addon.WorldEditor
                 kukouriCamera.CheckCameraBounds();
                 gameplayUI.battleBorder.gameObject.SetActive(false);
                 Networking.SendAdminOpenedEditor(false);
+                mapPoint0 = null;
 
                 if (playerData.IsAdminOnGhostMode() != originalGhostModeState)
                 {
@@ -89,7 +90,7 @@ namespace OG_Addon.WorldEditor
 
         public static void OnMouse()
         {
-            if (Input.GetMouseButtonDown(0) && !ControllerHelper.eventSystem.IsPointerOverGameObject())
+            if (Input.GetMouseButtonDown(0))
                 HandleMouseDown();
             else if (Input.GetMouseButtonUp(0))
                 HandleMouseUp();
@@ -110,6 +111,11 @@ namespace OG_Addon.WorldEditor
 
         private static void HandleMouseDown()
         {
+            if (ControllerHelper.eventSystem.IsPointerOverGameObject())
+            {
+                mapPoint0 = null;
+                return;
+            }
             Vector2i touchMapPoint = ConvertScreenToGrid(Input.mousePosition);
             switch (worldController.selectedTool)
             {
@@ -171,11 +177,10 @@ namespace OG_Addon.WorldEditor
         {
             if (!world.IsMapPointInWorld(x, y))
             {
-                Msg("[ERROR] Position out of bounds!");
                 return false;
             }
-
-            return blockType == BlockType.None || IsLayerEmpty(x, y, layer);
+            return true;
+            //return blockType == BlockType.None || IsLayerEmpty(x, y, layer) && blockType != 0;
         }
 
         private static bool IsLayerEmpty(int x, int y, LayerType layer)

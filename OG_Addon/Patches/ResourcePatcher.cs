@@ -48,7 +48,6 @@ namespace OG_Addon.Patches
                             if (Enum.TryParse<CSVType>(type, out var value))
                             {
                                 patchedResourcesCSV.Add(value, cache[type]);
-                                Console.WriteLine("D: csv_patched: " + type);
                             }
                         }
 
@@ -86,7 +85,7 @@ namespace OG_Addon.Patches
                     try
                     {
                         oCsvParser.ParseOCSV(csvType, data);
-                        WriteLine("CSV pacthed: " + csvType);
+                        WriteLine("CSV patched: " + csvType);
                         return false;
                     }
                     catch (Exception e)
@@ -121,13 +120,15 @@ namespace OG_Addon.Patches
         internal static bool ResolveDownloadCSV(BSONValue packet)
         {
             if (!packet.ContainsKey(NetStrings.CsvKey))
+            {
+                WriteLine($"Invalid pacekt: no {NetStrings.CsvKey} key");
                 return false;
+            }
 
             WriteLine("CSV Resources downloaded.");
             if (Path.IsPathRooted(ASSETS_PATH))
             {
                 bool restartIsRequired = false;
-
 
                 try
                 {
@@ -257,6 +258,7 @@ namespace OG_Addon.Patches
                         PopupUI.SetPopupValue(PopupMode.JustAction, TextManager.GetLocalizedText("RESTART"), "Game resources have been updated, a game restart is required to reload them.", TextManager.GetLocalizedText("QUIT"), string.Empty, new Action(() => Application.Quit()));
                         instance.retryPopup.ShowMenu(true);
                         NetworkResolver.lagSwitch = true;
+                        WriteLine("CSV Update finished");
                         return true;
                     }
                     else
@@ -276,6 +278,10 @@ namespace OG_Addon.Patches
                     SceneLoader.ReloadGame();
                     ConfigData.InitConfigData();
                 }
+            }
+            else
+            {
+                WriteLine($"Failed. Path not rooted: {ASSETS_PATH}");
             }
             return false;
         }

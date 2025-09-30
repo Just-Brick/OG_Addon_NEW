@@ -1,18 +1,43 @@
 ﻿using Il2Cpp;
+using Il2CppBasicTypes;
 using Il2CppPrime31.ZestKit;
 using System;
 using UnityEngine;
 
-namespace OG_Addon
+namespace OG_Addon.UI
 {
     public static class UI
     {
-        public static void ShowAchieventmentUnlockedNotification(bool instant, string subtitle)
+        internal static (string title, string subtitle, ItemRollValuation rarity, RewardType rewardType)? waitingChallengeNotification;
+
+        public static void ShowChallengeCompleteNotification(bool instant, string title, string subtitle, ItemRollValuation rarity, RewardType rewardType)
         {
             if (ControllerHelper.gameplayUI is null)
                 return;
 
             var nController = ControllerHelper.gameplayUI.GetAchievementNotification();
+            string colorTag = "<#5DF060>";
+            switch (rarity)
+            {
+                case ItemRollValuation.Common:
+                    colorTag = TextManager.commonRarityColorTag;
+                    break;
+                case ItemRollValuation.Uncommon:
+                    colorTag = TextManager.uncommonRarityColorTag;
+                    break;
+                case ItemRollValuation.Rare:
+                    colorTag = TextManager.rareRarityColorTag;
+                    break;
+                case ItemRollValuation.UltraRare:
+                    colorTag = TextManager.ultraRareRarityColorTag;
+                    break;
+                case ItemRollValuation.Legendary:
+                    colorTag = TextManager.legendaryRarityColorTag;
+                    break;
+                case ItemRollValuation.LegendaryPlus:
+                    colorTag = TextManager.legendaryRarityPlusColorTag;
+                    break;
+            }
 
             // icons
             nController.slot.gameObject.SetActive(false);
@@ -21,11 +46,11 @@ namespace OG_Addon
             // labels
             nController.label.gameObject.SetActive(true);
             nController.label2.gameObject.SetActive(false);
-            nController.label.text = "Challenge Completed!\n<size=26>" + subtitle;
+            nController.label.text = $"<align=left><line-indent=2%>{colorTag}{title}\n</color><size=34><#FFFFFF>{subtitle}</color>";
             nController.label2.text = string.Empty;
             // sprites
             nController.targetBlockType = World.BlockType.None;
-            nController.targetAchievement = PlayerData.Achievement.Secret1;
+            nController.targetAchievement = 0;
             if (nController.tweenState == MenuTweenState.Visible)
             {
                 return;
@@ -38,21 +63,21 @@ namespace OG_Addon
                 }
                 nController.revealTween = null;
             }
+            nController.gameObject.SetActive(true);
             if (instant)
             {
                 nController.ShowComplete();
+                waitingChallengeNotification = null;
                 return;
             }
-            nController.gameObject.SetActive(true);
-            //targetAchievement = achievement;
-            nController.icon.sprite = ControllerHelper.uiSpriteStorage.GetAchievementIcon(PlayerData.Achievement.Secret1);
-            nController.revealTween = ZestKitExtensions.ZKsizeDeltaTo(nController.rect, new Vector2(nController.maxWidth, nController.rect.sizeDelta.y), 0.4f);
-            nController.revealTween.setContext(nController).setCompletionHandler((Action<ITween<Vector2>>)delegate (ITween<Vector2> tween)
+            else
             {
-                tween.Cast<ITweenControl>().context.Cast<AchievementUnlockedNotification>().ShowComplete();
-            }).Cast<ITweenable>().start();
-            nController.tweenState = MenuTweenState.Tweening;
-            ControllerHelper.audioManager.PlaySFX(AudioManager.SoundType.ShopFlipCardLegendary);
+                //nController.targetAchievement = (PlayerData.Achievement)666;
+                waitingChallengeNotification = (title, subtitle, rarity, rewardType);
+                nController.ShowWhenPossible((PlayerData.Achievement)666);
+                return;
+            }
+            
         }
 
         public static void DrawScreenRect(Rect rect, Color color)
@@ -66,9 +91,34 @@ namespace OG_Addon
         public static void DrawScreenRectBorder(Rect rect, float thickness, Color color)
         {
             DrawScreenRect(new Rect(rect.xMin, rect.yMin, thickness, rect.height), color); // left
-            DrawScreenRect(new Rect(rect.xMax - thickness, rect.yMin, thickness, rect.height), color); // rgiht
+            DrawScreenRect(new Rect(rect.xMax - thickness, rect.yMin, thickness, rect.height), color); // right
             DrawScreenRect(new Rect(rect.xMin, rect.yMin, rect.width, thickness), color); // top
             DrawScreenRect(new Rect(rect.xMin, rect.yMax - thickness, rect.width, thickness), color); // bottom
+        }
+
+        public static void DoCustomNotification(string text, Vector2i mapPoint)
+        {
+            if (mapPoint.y >= ControllerHelper.worldController.world.worldSizeY)
+            {
+                mapPoint.y = ControllerHelper.worldController.world.worldSizeY - 1;
+            }
+            var nController = ControllerHelper.notificationController;
+            if (nController is null) return;
+            if (nController.notifications[nController.notificationsIndex] == null)
+            {
+                nController.notifications[nController.notificationsIndex] = UnityEngine.Object.Instantiate<GameObject>(nController.notificationPrefab, ControllerHelper.worldController.ConvertMapPointToWorldPoint(mapPoint), nController.notificationPrefab.transform.rotation);
+                nController.notificationTextMeshPros[nController.notificationsIndex] = nController.notifications[nController.notificationsIndex].GetComponent<Il2CppTMPro.TextMeshPro>();
+                nController.notificationDestroyTextAnimation[nController.notificationsIndex] = nController.notifications[nController.notificationsIndex].GetComponent<DestroyTextAnimation>();
+            }
+            nController.notifications[nController.notificationsIndex].transform.position = ControllerHelper.worldController.ConvertMapPointToWorldPoint(mapPoint);
+            nController.notificationTextMeshPros[nController.notificationsIndex].text = text;
+            nController.notificationDestroyTextAnimation[nController.notificationsIndex].StartAnimation();
+            nController.notifications[nController.notificationsIndex].SetActive(true);
+            nController.notificationsIndex++;
+            if (nController.notificationsIndex >= nController.notifications.Length)
+            {
+                nController.notificationsIndex = 0;
+            }
         }
     }
 }
