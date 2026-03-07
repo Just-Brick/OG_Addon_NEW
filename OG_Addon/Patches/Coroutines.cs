@@ -9,7 +9,7 @@ namespace OG_Addon
 {
     public class Coroutines
     {
-        public IEnumerator DownloadAndPlayAudio(string url, AudioType audioType)
+        public IEnumerator DownloadAndPlayAudio(string url, AudioType audioType, float volume)
         {
             UnityWebRequest www = UnityWebRequest.Get(url);
             yield return www.SendWebRequest();
@@ -28,7 +28,7 @@ namespace OG_Addon
                     AudioClip audioClip = WebRequestWWW.InternalCreateAudioClipUsingDH(www.downloadHandler, www.url, true, false, audioType);
                     cachedAudio.Add(url, audioClip);
                     MelonLogger.Msg("Audio download success!");
-                    ControllerHelper.audioManager.PlayAudio(audioClip, ControllerHelper.audioManager.musicVolume, 1, 0, -1, AudioManager.AudioMixerType.SFX, ConfigData.sfxVolume, Fake3DAudioDistance.Long);
+                    ControllerHelper.audioManager.PlayAudio(audioClip, volume, 1, 0, -1, AudioManager.AudioMixerType.SFX, ConfigData.sfxVolume, Fake3DAudioDistance.Long);
                 }
             }
 

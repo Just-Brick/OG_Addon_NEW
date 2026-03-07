@@ -1,15 +1,18 @@
 ﻿using HarmonyLib;
 using Il2Cpp;
 using Il2CppBasicTypes;
+using Il2CppInterop.Runtime;
 using Il2CppKernys.Bson;
+using OG_Addon.Extensions;
+using OG_Addon.WorldEditor;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEngine;
-using OG_Addon.Extensions;
+using static Il2CppInterop.Runtime.Il2CppType;
 using static MelonLoader.MelonLogger;
 using static OG_Addon.Globals;
-using static Il2CppInterop.Runtime.Il2CppType;
 
 namespace OG_Addon.Patches
 {
@@ -33,18 +36,6 @@ namespace OG_Addon.Patches
         }
 
 
-        //[HarmonyPatch(typeof(BSONObject), "get_Item")]
-        //public static class BSONObjectKeySniffer
-        //{
-        //    [HarmonyPrefix]
-        //    public static void LogGetKey(string key)
-        //    {
-        //        if (Main.DEBUG_keysniffer && !_ignoredKeysPattern.IsMatch(key))
-        //        {
-        //            Msg($"[GET] Key: {key}");
-        //        }
-        //    }
-        //}
 
         [HarmonyPatch(typeof(NetworkClient), "HandleMessages", new System.Type[] { typeof(BSONObject) })]
         public static class ClientPacketRecieved
@@ -139,17 +130,37 @@ namespace OG_Addon.Patches
                             break;
 
                         case "ReqInput":
-                            ResolveInputRequest(packet);
+                            ResolveInputRequestReply(packet);
                             handleThisPacket = false;
                             break;
 
                         case "ReqConfirmation":
-                            ResolveConfirmationRequest(packet);
+                            ResolveConfirmationRequestReply(packet);
                             handleThisPacket = false;
                             break;
 
                         case "ChangePassword":
                             ResolveChangePassword(packet);
+                            handleThisPacket = false;
+                            break;
+
+                        case "EdiFH":
+                            ResolveEditorFillHistoryMessage(packet);
+                            handleThisPacket = false;
+                            break;
+
+                        case "SOMBuy":
+                            ResolveBuySellOMatItem(packet.Cast<BSONObject>());
+                            handleThisPacket = false;
+                            break;
+
+                        case "SOMPlace":
+                            ResolvePlaceSellOMatItem(packet.Cast<BSONObject>());
+                            handleThisPacket = false;
+                            break;
+
+                        case "SOMAdjust":
+                            ResolveAdjustSellOMatItem(packet.Cast<BSONObject>());
                             handleThisPacket = false;
                             break;
 
@@ -177,7 +188,7 @@ namespace OG_Addon.Patches
             }
             else
             {
-                MelonLoader.MelonCoroutines.Start(coroutines.DownloadAndPlayAudio(url, audioType));
+                MelonLoader.MelonCoroutines.Start(coroutines.DownloadAndPlayAudio(url, audioType, volume));
             }
         }
 
@@ -274,7 +285,8 @@ namespace OG_Addon.Patches
                 default:
                     {
                         message = TextUtilities.randomPlayerLeftTextForUnknownReasons[Globals.pseudoRandom.Next(0, TextUtilities.randomPlayerLeftTextForUnknownReasons.Count)];
-                    };
+                    }
+                    ;
                     break;
             }
 
@@ -340,7 +352,7 @@ namespace OG_Addon.Patches
             }
         }
 
-        private static void ResolveInputRequest(BSONValue bson)
+        private static void ResolveInputRequestReply(BSONValue bson)
         {
             if (!bson.ContainsKey(NetStrings.VersionNumberKey)) return;
             string guid = bson[NetStrings.VersionNumberKey];
@@ -367,7 +379,7 @@ namespace OG_Addon.Patches
             }
         }
 
-        private static void ResolveConfirmationRequest(BSONValue bson)
+        private static void ResolveConfirmationRequestReply(BSONValue bson)
         {
             if (!bson.ContainsKey(NetStrings.VersionNumberKey)) return;
             string guid = bson[NetStrings.VersionNumberKey];
@@ -377,7 +389,7 @@ namespace OG_Addon.Patches
                 {
                     string title = bson["title"].stringValue;
                     string body = bson["body"].stringValue;
-                    PopupUI.SetPopupValue(PopupMode.ActionAndClose, title, body, TextManager.GetLocalizedText("OK"), TextManager.GetLocalizedText("CANCEL"),
+                    PopupUI.SetPopupValue(PopupMode.OkAndCancel, title, body, TextManager.GetLocalizedText("OK"), TextManager.GetLocalizedText("CANCEL"),
                         new Action(() =>
                         {
                             OutgoingMessages.AddOneMessageToList(new BSONObject()
@@ -408,6 +420,150 @@ namespace OG_Addon.Patches
             var mainMenuLogic = UnityEngine.Object.FindObjectOfType<MainMenuLogic>();
             mainMenuLogic.ShowGeneralMessage("", "PASSWORD_CHANGE".Localize(), success ? "PASSWORD_CHANGED_SUGGESSFULLY".Localize() : "WRONG_OLD_PASSWORD".Localize(), null);
 
+        }
+
+        private static void ResolveBuySellOMatItem(BSONValue bson)
+        {
+            if (ControllerHelper.networkClient.playerConnectionStatus == PlayerConnectionStatus.InRoom)
+            {
+                LoadingScreenController.HideLoading();
+                bool success = !bson.ContainsKey(NetStrings.ErrorReason);
+
+                var uiType = rootUI.GetTopMostMenuItem();
+                if (uiType == Il2CppType.Of<AuctionHousePopupUI>())
+                {
+                    ControllerHelper.rootUI.GetUIElementOfType<AuctionHousePopupUI>().DoFinalBuyActionBasedOnResult(success);
+                    if (success)
+                        ControllerHelper.audioManager.PlaySFX(AudioManager.SoundType.ClaimPrizeShow);
+                }
+
+                if (!success)
+                {
+                    ControllerHelper.audioManager.PlaySFX(AudioManager.SoundType.PurchaseFail);
+                    PatchedUtils.ShowBluePopupMessage("OOPS".Localize(), bson[NetStrings.ErrorReason].stringValue);
+                    return;
+                }
+
+                if (bson.ContainsKey(NetStrings.CollectableData))
+                {
+                    var item = new CollectableData(bson[NetStrings.CollectableData].Cast<BSONObject>());
+                    playerData.AddItemToInventory(item.GetInventoryKey(), item.amount, item.inventoryData);
+                }
+
+                if (bson.ContainsKey(NetStrings.ByteCoinAmount))
+                {
+                    int price = bson[NetStrings.ByteCoinAmount];
+                    playerData.RemoveByteCoins(price);
+                }
+            }
+        }
+
+        private static void ResolvePlaceSellOMatItem(BSONValue bson)
+        {
+            if (ControllerHelper.networkClient.playerConnectionStatus == PlayerConnectionStatus.InRoom)
+            {
+                LoadingScreenController.HideLoading();
+                bool success = !bson.ContainsKey(NetStrings.ErrorReason);
+
+                ControllerHelper.rootUI.HideBlackVeilAndIgnoreUI(true, 1);
+
+                if (!success)
+                {
+                    ControllerHelper.audioManager.PlaySFX(AudioManager.SoundType.PurchaseFail);
+                    PatchedUtils.ShowBluePopupMessage("ERROR".Localize(), bson[NetStrings.ErrorReason].stringValue);
+                    return;
+                }
+                else
+                {
+                    ControllerHelper.audioManager.PlaySFX(AudioManager.SoundType.TradeAddItemToSlot);
+                    if (bson.ContainsKey(NetStrings.CollectableData))
+                    {
+                        var item = new CollectableData(bson[NetStrings.CollectableData].Cast<BSONObject>());
+                        playerData.RemoveItemsFromInventory(item.GetInventoryKey(), item.amount);
+                    }
+                }
+            }
+        }
+
+        private static void ResolveAdjustSellOMatItem(BSONValue bson)
+        {
+            if (ControllerHelper.networkClient.playerConnectionStatus == PlayerConnectionStatus.InRoom)
+            {
+                LoadingScreenController.HideLoading();
+                bool success = !bson.ContainsKey(NetStrings.ErrorReason);
+
+                ControllerHelper.rootUI.HideBlackVeilAndIgnoreUI(true, 1);
+
+                if (!success)
+                {
+                    ControllerHelper.audioManager.PlaySFX(AudioManager.SoundType.PurchaseFail);
+                    PatchedUtils.ShowBluePopupMessage("ERROR".Localize(), bson[NetStrings.ErrorReason].stringValue);
+                    return;
+                }
+                else
+                {
+                    ControllerHelper.audioManager.PlaySFX(AudioManager.SoundType.TradeTakeItemFromSlot);
+                    if (bson.ContainsKey(NetStrings.CollectableData))
+                    {
+                        var item = new CollectableData(bson[NetStrings.CollectableData].Cast<BSONObject>());
+
+                        if (bson.ContainsKey("toAdd") && bson["toAdd"].boolValue)
+                        {
+                            playerData.AddItemToInventory(item.GetInventoryKey(), item.amount, item.inventoryData);
+                            GenericClaimPopupUI.SetPopupValue(GenericClaimPopupUI.RewardClaimType.Item, PopupMode.JustAction, "ITEM_TAKEN".Localize(), item.amount, "CLAIM".Localize());
+                            GenericClaimPopupUI.item1 = item.GetInventoryKey();
+                            rootUI.OnOrOffMenu(Of<GenericClaimPopupUI>());
+                        }
+                        else
+                            playerData.RemoveItemsFromInventory(item.GetInventoryKey(), item.amount);
+                    }
+                }
+            }
+        }
+
+        private static void ResolveEditorFillHistoryMessage(BSONValue bson)
+        {
+            if (ControllerHelper.networkClient.playerConnectionStatus == PlayerConnectionStatus.InRoom)
+            {
+                LoadingScreenController.HideLoading();
+
+                if (bson.ContainsKey("0") && bson.ContainsKey("1"))
+                {
+                    byte[] compressedBefore = bson["0"].binaryValue;
+                    byte[] compressedAfter = bson["1"].binaryValue;
+
+                    if (bson.ContainsKey("x0") && bson.ContainsKey("y0") && bson.ContainsKey("x") && bson.ContainsKey("y"))
+                    {
+                        // Area
+                        Vector2i start = new Vector2i(bson["x0"].int32Value, bson["y0"].int32Value);
+                        Vector2i end = new Vector2i(bson);
+
+                        string desc = bson.ContainsKey("desc") ? bson["desc"].stringValue : $"Updating area {start}-{end}";
+
+                        var command = new EditorLogic.WorldChangeCommand(start, end, compressedBefore, compressedAfter, desc);
+                        EditorLogic.undoStack.Push(command);
+                    }
+                    else if (bson.ContainsKey("x") && bson.ContainsKey("y"))
+                    {
+                        // SingleBlock
+                        Vector2i pos = new Vector2i(bson);
+
+                        string desc = bson.ContainsKey("desc") ? bson["desc"].stringValue : $"Updating block {pos}";
+
+                        var command = new EditorLogic.SingleBlockChangeCommand(pos, compressedBefore, compressedAfter, desc);
+                        EditorLogic.undoStack.Push(command);
+                    }
+
+                    EditorLogic.undoStack.Clear();
+
+                    if (EditorLogic.undoStack.Count > EditorLogic.MAX_UNDO_STEPS)
+                    {
+                        var list = EditorLogic.undoStack.ToList();
+                        list.RemoveAt(0);
+                        EditorLogic.undoStack = new Stack<EditorLogic.ICommand>(list);
+                    }
+                }
+            }
         }
     }
 }

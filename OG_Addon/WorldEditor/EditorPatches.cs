@@ -120,12 +120,6 @@ namespace OG_Addon.WorldEditor
                     if (string.IsNullOrEmpty(text))
                     {
                         __instance.plainTextGroup.SetActive(true);
-                        __instance.plainTextLabel.text = TextManager.GetLocalizedText("PWE_ENTER_TERM");
-                        return false;
-                    }
-                    else if (text.Length < 3)
-                    {
-                        __instance.plainTextGroup.SetActive(true);
                         __instance.plainTextLabel.text = TextManager.GetLocalizedText("PWE_SEARCH_TOO_MANY_1");
                         return false;
                     }
@@ -133,15 +127,15 @@ namespace OG_Addon.WorldEditor
                     __instance.searchResults ??= new Il2CppSystem.Collections.Generic.List<PlayerData.InventoryKey>();
                     __instance.searchResults.Clear();
 
-                    for (World.BlockType blockType = World.BlockType.None; blockType < World.BlockType.END_OF_THE_ENUM; blockType++)
-                    {
-                        if (TextManager.GetBlockTypeName(blockType).ToUpperInvariant().Contains(text.ToUpperInvariant()))
+                        for (World.BlockType blockType = World.BlockType.None; blockType < World.BlockType.END_OF_THE_ENUM; blockType++)
                         {
-                            PlayerData.InventoryKey item = new PlayerData.InventoryKey(blockType);
-                            if (EditorLogic.SupportedItemType(item.itemType))
-                                __instance.searchResults.Add(item);
+                            if (TextManager.GetBlockTypeName(blockType).ToUpperInvariant().Contains(text.ToUpperInvariant()))
+                            {
+                                PlayerData.InventoryKey item = new PlayerData.InventoryKey(blockType);
+                                if (EditorLogic.SupportedItemType(item.itemType))
+                                    __instance.searchResults.Add(item);
+                            }
                         }
-                    }
 
                     if (__instance.searchResults.Count == 0)
                     {

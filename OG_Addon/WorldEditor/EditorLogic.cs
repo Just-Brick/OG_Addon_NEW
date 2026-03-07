@@ -1,16 +1,19 @@
-﻿using System;
-using Il2Cpp;
-using static OG_Addon.Globals;
-using static MelonLoader.MelonLogger;
-using UnityEngine;
+﻿using Il2Cpp;
 using Il2CppBasicTypes;
-using OG_Addon.Extensions;
-using MelonLoader;
-using static Il2Cpp.World;
-using static Il2Cpp.PlayerData;
-using System.Reflection.Emit;
 using Il2CppKernys.Bson;
+using MelonLoader;
+using OG_Addon.Extensions;
+using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection.Emit;
+using System.Windows.Input;
+using UnityEngine;
+using static Il2Cpp.PlayerData;
+using static Il2Cpp.World;
+using static MelonLoader.MelonLogger;
+using static OG_Addon.Globals;
+using static OG_Addon.WorldEditor.PregeneratedStructure;
 
 namespace OG_Addon.WorldEditor
 {
@@ -24,6 +27,124 @@ namespace OG_Addon.WorldEditor
         private static PlayerData.InventoryKey SelectedTile { get => gameplayUI?.inventoryControl?.GetCurrentSelection() ?? InventoryKey.GetNoneBlockKey(); }
         private static List<InventoryKey> inventorySet = new List<InventoryKey>();
         private static DateTime lastSelectionBroadcast;
+
+        #region Change History
+
+        // Change history
+        internal static Stack<ICommand> undoStack = new Stack<ICommand>();
+        internal static Stack<ICommand> redoStack = new Stack<ICommand>();
+
+        internal interface ICommand
+        {
+            void Execute();
+            void Undo();
+            string Description { get; }
+        }
+
+        internal class WorldChangeCommand : ICommand
+        {
+            private byte[] compressedBeforeSnapshot;
+            private byte[] compressedAfterSnapshot;
+            private Vector2i start;
+            private Vector2i end;
+            private string description;
+
+            public string Description => description;
+
+            public WorldChangeCommand(Vector2i start, Vector2i end, byte[] compressedBefore, byte[] compressedAfter, string desc)
+            {
+                this.start = start;
+                this.end = end;
+                this.compressedBeforeSnapshot = compressedBefore;
+                this.compressedAfterSnapshot = compressedAfter;
+                this.description = desc;
+            }
+
+            public void Execute()
+            {
+                if (compressedAfterSnapshot != null)
+                {
+                    Networking.FillAreaWithStructure(start, compressedAfterSnapshot);
+                    LoadingScreenController.ShowLoading("SAVING_TO_SERVER".Localize());
+                }
+            }
+
+            public void Undo()
+            {
+                if (compressedBeforeSnapshot != null)
+                {
+                    Networking.FillAreaWithStructure(start, compressedBeforeSnapshot);
+                    LoadingScreenController.ShowLoading("SAVING_TO_SERVER".Localize());
+                }
+            }
+        }
+        internal class SingleBlockChangeCommand : ICommand
+        {
+            private byte[] compressedBeforeSnapshot;
+            private byte[] compressedAfterSnapshot;
+            private Vector2i position;
+            private string description;
+
+            public string Description => description;
+
+            public SingleBlockChangeCommand(Vector2i pos, byte[] compressedBefore, byte[] compressedAfter, string desc)
+            {
+                this.position = pos;
+                this.compressedBeforeSnapshot = compressedBefore;
+                this.compressedAfterSnapshot = compressedAfter;
+                this.description = desc;
+            }
+
+            public void Execute()
+            {
+                if (compressedAfterSnapshot != null)
+                {
+                    Networking.FillAreaWithStructure(position, compressedAfterSnapshot);
+                    LoadingScreenController.ShowLoading("SAVING_TO_SERVER".Localize());
+                }
+            }
+
+            public void Undo()
+            {
+                if (compressedBeforeSnapshot != null)
+                {
+                    Networking.FillAreaWithStructure(position, compressedBeforeSnapshot);
+                    LoadingScreenController.ShowLoading("SAVING_TO_SERVER".Localize());
+                }
+            }
+        }
+
+        internal const int MAX_UNDO_STEPS = 50;
+
+        public static bool Undo()
+        {
+            if (undoStack.Count > 0)
+            {
+                var command = undoStack.Pop();
+                command.Undo();
+                redoStack.Push(command);
+
+                Debug.Log($"Undo: {command.Description}");
+                return true;
+            }
+            return false;
+        }
+
+        public static bool Redo()
+        {
+            if (redoStack.Count > 0)
+            {
+                var command = redoStack.Pop();
+                command.Execute();
+                undoStack.Push(command);
+
+                return true;
+            }
+            return false;
+        }
+
+        #endregion
+
 
         public static bool IsRunning() => active;
 
@@ -45,7 +166,7 @@ namespace OG_Addon.WorldEditor
                 OutgoingMessages.SetAdminWantsToGoGhostMode(true);
             }
 
-            for (int i = 0; i < inventorySet.Count; i++)    
+            for (int i = 0; i < inventorySet.Count; i++)
             {
                 var item = inventorySet[i];
                 if (playerData.GetCurrentFreeSlotsCount() < 1)
@@ -124,6 +245,7 @@ namespace OG_Addon.WorldEditor
                 case WorldController.SelectedTool.SetBlockLayer:
                 case WorldController.SelectedTool.SetBlockBackgroundLayer:
                 case WorldController.SelectedTool.SetBlockWaterLayer:
+                case WorldController.SelectedTool.SetBlockWiringLayer:
                     {
                         mapPoint0 = touchMapPoint;
                         if (!SupportedItemType(SelectedTile.itemType))
@@ -151,12 +273,18 @@ namespace OG_Addon.WorldEditor
             mapPoint = ConvertScreenToGrid(Input.mousePosition);
             //NormalizeSelection();
 
-            if (!CanPlaceTiles() || !IsSupportedLayer(ConvertItemTypeToLayerType(SelectedTile.itemType)))
+            var layer = ConvertItemTypeToLayerType(SelectedTile.itemType);
+            if (!CanPlaceTiles() || !IsSupportedLayer(layer))
             {
                 return;
             }
 
-            Networking.FillAreaWithTiles(SelectedTile, mapPoint0.Value, mapPoint);
+            byte[] beforeSnapshot = PregeneratedStructure.SnapshotFromWorld(world, mapPoint0.Value, mapPoint);
+
+            bool isFirstBlockWiring = world.GetBlockWiringType(mapPoint0.Value) > 0;
+            bool isHoldingWiringTool = WiringConfigData.IsBlockWiringTool(player.GetTopArmBlockType());
+
+            Networking.FillAreaWithTiles(SelectedTile, mapPoint0.Value, mapPoint, layer == LayerType.Wiring || (isFirstBlockWiring && isHoldingWiringTool));
             mapPoint0 = null;
         }
 
@@ -164,7 +292,7 @@ namespace OG_Addon.WorldEditor
         {
             if (!IsSelecting()) return;
             Vector2i buf = ConvertScreenToGrid(Input.mousePosition);
-            
+
             if (lastSelectedPos != buf && DateTime.Now.Subtract(lastSelectionBroadcast).TotalSeconds > Config.SendSelectionRectCooldown)
             {
                 lastSelectedPos = buf;
@@ -217,6 +345,7 @@ namespace OG_Addon.WorldEditor
             InventoryItemType.Block => LayerType.Block,
             InventoryItemType.BlockBackground => LayerType.Background,
             InventoryItemType.BlockWater => LayerType.Water,
+            InventoryItemType.BlockWiring => LayerType.Wiring,
             _ => LayerType.Block
         };
 
@@ -227,10 +356,10 @@ namespace OG_Addon.WorldEditor
 
 
         public static bool SupportedItemType(InventoryItemType ItemType) =>
-            ItemType == InventoryItemType.Block || ItemType == InventoryItemType.BlockBackground || ItemType == InventoryItemType.BlockWater;
+            ItemType == InventoryItemType.Block || ItemType == InventoryItemType.BlockBackground || ItemType == InventoryItemType.BlockWater || ItemType == InventoryItemType.BlockWiring;
 
         private static bool IsSupportedLayer(LayerType layer) =>
-            layer == LayerType.Block || layer == LayerType.Background || layer == LayerType.Water;
+            layer == LayerType.Block || layer == LayerType.Background || layer == LayerType.Water || layer == LayerType.Wiring;
 
         public static Rect GetSelectionScreenRect()
         {
@@ -313,9 +442,5 @@ namespace OG_Addon.WorldEditor
             if (!validateInventory || !playerData.IsItemAvailable(ik))
                 inventorySet.AddIfNotContain(ik);
         }
-
-
-
-
     }
 }

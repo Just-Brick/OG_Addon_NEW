@@ -37,5 +37,14 @@ namespace OG_Addon.Patches
 
             return "Error";
         }
+
+        public static void ShowBluePopupMessage(string topic, string body, PopupMode popupMode = PopupMode.JustClose,  PopupEvent positiveAction = null, PopupEvent negativeAction = null)
+        {
+            if (ControllerHelper.rootUI != null)
+            {
+                BluePopupUI.SetPopupValue(popupMode, string.Empty, topic, body, TextManager.GetLocalizedText("OKAY"), TextManager.GetLocalizedText("CLOSE"), positiveAction, negativeAction);
+                ControllerHelper.rootUI.OnOrOffMenu(Il2CppInterop.Runtime.Il2CppType.Of<BluePopupUI>());
+            }
+        }
     }
 }

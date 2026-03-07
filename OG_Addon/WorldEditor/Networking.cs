@@ -27,7 +27,7 @@ namespace OG_Addon.WorldEditor
         /// <param name="tile">Item to place or GetNoneBlockKey()</param>
         /// <param name="mapPoint0">Area start point</param>
         /// <param name="mapPoint">Area end point</param>
-        public static void FillAreaWithTiles(PlayerData.InventoryKey tile, Vector2i mapPoint0, Vector2i mapPoint)
+        public static void FillAreaWithTiles(PlayerData.InventoryKey tile, Vector2i mapPoint0, Vector2i mapPoint, bool isWiringLayer)
         {
             OutgoingMessages.AddOneMessageToList(new BSONObject()
             {
@@ -36,7 +36,20 @@ namespace OG_Addon.WorldEditor
                 ["y0"] = mapPoint0.y,
                 ["x"] = mapPoint.x,
                 ["y"] = mapPoint.y,
-                [NetStrings.InventoryKey] = tile.ToInt()
+                [NetStrings.InventoryKey] = tile.ToInt(),
+                ["Wi"] = isWiringLayer
+            });
+        }
+
+        public static void FillAreaWithStructure(Vector2i mapPoint0, byte[] snapshotCompressed)
+        {
+            OutgoingMessages.AddOneMessageToList(new BSONObject()
+            {
+                ["ID"] = "EdiFS",
+                ["x0"] = mapPoint0.x,
+                ["y0"] = mapPoint0.y,
+                ["W"] = new BSONValue(snapshotCompressed),
+                ["CO"] = true // can overwrite blocks
             });
         }
 

@@ -94,8 +94,12 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="AnimalScript.cs" />
+    <Compile Include="Patches\AnimalDataExtensions.cs" />
+    <Compile Include="Patches\SellOMatDataExtensions.cs" />
     <Compile Include="Cryptography.cs" />
     <Compile Include="Extensions.cs" />
+    <Compile Include="Extensions\ArrayExtensions.cs" />
     <Compile Include="FileVersionHelper.cs" />
     <Compile Include="Main.cs" />
     <Compile Include="Globals.cs" />
@@ -106,14 +110,17 @@
     <Compile Include="Patches\ServicePatches.cs" />
     <Compile Include="Patches\PatchedUtils.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="SellOMatScript.cs" />
     <Compile Include="ShortcutHandler.cs" />
+    <Compile Include="StorageScripts\WorldStorage.cs" />
     <Compile Include="TextUtilities.cs" />
-    <Compile Include="UI\Patches.cs" />
+    <Compile Include="UI\PatchesUI.cs" />
     <Compile Include="UI\UI.cs" />
     <Compile Include="WorldEditor\Config.cs" />
     <Compile Include="WorldEditor\EditorLogic.cs" />
     <Compile Include="WorldEditor\EditorPatches.cs" />
     <Compile Include="WorldEditor\Networking.cs" />
+    <Compile Include="WorldEditor\PregeneratedStructure.cs" />
     <Compile Include="WorldEditor\Shortcuts.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -122,6 +129,7 @@
   <ItemGroup />
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <PropertyGroup>
-    <PostBuildEvent>Copy "$(TargetPath)" "C:\Program Files (x86)\Steam\steamapps\content\app_636040\depot_636042\Mods" /Y</PostBuildEvent>
+    <PostBuildEvent>
+    </PostBuildEvent>
   </PropertyGroup>
 </Project>

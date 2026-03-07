@@ -151,7 +151,8 @@ namespace OG_Addon.Patches
                     ["ID"] = "VChk",
                     ["OS"] = "MelonClient",
                     ["OSt"] = 3,
-                    ["dui"] = SystemInfo.deviceUniqueIdentifier
+                    ["dui"] = SystemInfo.deviceUniqueIdentifier,
+                    ["AVN"] = Globals.ADDON_VERSION
                 });
                 return false;
             }
@@ -179,22 +180,6 @@ namespace OG_Addon.Patches
                 return true;
             }
         }
-
-        //[HarmonyPatch(typeof(ShopNode), nameof(ShopNode.AddChild), new Type[] { typeof(ShopNode) })]
-        //private static class ShopNode_AddChild
-        //{
-        //    private static void Prefix(ref ShopNode child)
-        //    {
-        //        if (child.GetIAPID() != iapId.Error)
-        //        {
-        //            //MelonLoader.MelonLogger.Msg($"New Child [id: {child.GetProductID()}, price: {child.price}, lprice: {child.GetLocalizedPrice()}]");
-        //            //Console.WriteLine(TextManager.GetIAPTitle(child.GetProductID()));
-        //            //Console.WriteLine(TextManager.GetIAPDescription(child.GetProductID()));
-        //            child.name = TextManager.GetIAPTitle(child.GetProductID());
-        //            child.description = TextManager.GetIAPDescription(child.GetProductID());
-        //        }
-        //    }
-        //}
 
         [HarmonyPatch(typeof(MainMenuShopLogic), nameof(MainMenuShopLogic.BuyVIPPack))]
         private static class MainMenuShopLogic_BuyVIPPack
@@ -313,7 +298,7 @@ namespace OG_Addon.Patches
                 }
             }
         }
-        
+
         [HarmonyPatch(typeof(UserIdent), nameof(UserIdent.ConnectCognito))]
         private static class UserIdent_ConnectCognito
         {
@@ -339,7 +324,7 @@ namespace OG_Addon.Patches
         //        //        ["SteamIapID"] = itemId
         //        //    });
         //        //}));
-                
+
         //        return false;
         //    }
         //}

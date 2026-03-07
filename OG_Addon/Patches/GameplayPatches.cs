@@ -90,7 +90,7 @@ namespace OG_Addon.Patches
                     AuctionItemData item = val.GetItem();
                     PickUpResult val2 = Globals.playerData.CanPlayerPick(new CollectableData(item.ik.blockType, item.amount, item.ik.itemType, item.dataClass), true);
                     val.mainButton.image.sprite = ControllerHelper.uiSpriteStorage.GetGenericButtonSprite((ButtonSprites)17);
-                    val.mainButton.enabled = false;
+                    //val.mainButton.enabled = false;
                     if (Globals.playerData.CanPlayerAffordByteCoinPrice(item.price))
                     {
                         PickUpResult val3 = val2;
@@ -108,7 +108,7 @@ namespace OG_Addon.Patches
                                 continue;
                         }
                         val.mainButton.image.sprite = ControllerHelper.uiSpriteStorage.GetGenericButtonSprite((ButtonSprites)13);
-                        val.mainButton.enabled = true;
+                        //val.mainButton.enabled = true;
                         val.mainButtonLabel.text = TextManager.GetLocalizedText("BUY");
                     }
                 }
@@ -144,12 +144,12 @@ namespace OG_Addon.Patches
                     if ((slot.priceTabLabel).color == c)
                     {
                         (slot.mainButton).image.sprite = ControllerHelper.uiSpriteStorage.GetGenericButtonSprite((ButtonSprites)13);
-                        (slot.mainButton).enabled = true;
+                        //(slot.mainButton).enabled = true;
                     }
                     else
                     {
                         slot.mainButton.image.sprite = ControllerHelper.uiSpriteStorage.GetGenericButtonSprite((ButtonSprites)17);
-                        slot.mainButton.enabled = false;
+                        //slot.mainButton.enabled = false;
                     }
                 }
             }
@@ -204,30 +204,34 @@ namespace OG_Addon.Patches
             }
         }
 
+        [HarmonyPatch(typeof(World), nameof(World.WorldItemUpdate))]
+        private static class W_WorldItemUpdatePostfix
+        {
+            private static void Postfix(BSONObject bson)
+            {
+                Vector2i mapPoint = new Vector2i(bson);
+                var wib = bson[NetStrings.WorldItemBase];
+                World.BlockType blockType = (World.BlockType)wib["blockType"].int32Value;
+                
+                if (blockType == World.BlockType.SellOMat)
+                {
+                    SellOMatScript.DoSellOMatBlock(mapPoint);
+                }
+            }
+        }
 
 
-
-
-        //[HarmonyPatch(typeof(WorldButtonsUI), nameof(WorldButtonsUI.SetButtonImageAndTextBasedOnBlockType))]
-
-        //private static class WB_SetButtonImage
-        //{
-        //    private static bool Prefix(WorldButtonBubble bubble, ref World.BlockType blockType)
-        //    {
-        //        if (ConfigData.GetShouldBlockUseAnimalAnimation(blockType) && bubble.mapPoint.HasValue)
-        //        {
-        //            WorldItemTextStorage.AddOrUpdateItem(bubble.mapPoint.Value, "Cow", "Punch to milk");
-        //            if (ControllerHelper.showWorldItemTextUI != null)
-        //            {
-        //                ControllerHelper.showWorldItemTextUI.ForceTextBoxUpdate(bubble.mapPoint.Value);
-        //            }
-        //            ControllerHelper.freeSpaceController.ForceUpdate();
-        //            return false;
-        //        }
-
-        //        return true;
-        //    }
-        //}
+        [HarmonyPatch(typeof(WorldController), nameof(WorldController.SetSpriteHelper))]
+        private static class WC_SetSpriteHelperPostfix
+        {
+            private static void Postfix(Vector2i mapPoint, SpriteRenderer spriteRenderer, World.BlockType blockType, SpriteAnimation spriteAnimation, AnimalAnimation animalAnimation, WorldItemBase worldItemBase, bool useAlternativeSprite, Sprite sprite, SpriteRenderer shadowCenterRenderer, SpriteRenderer shadowRightRenderer, SpriteRenderer shadowBottomRenderer, SpriteRenderer shadowCornerRenderer, Sprite shadowCenterSprite, Sprite shadowRightSprite, Sprite shadowBottomSprite, Sprite shadowCornerSprite)
+            {
+                if (blockType == World.BlockType.SellOMat)
+                {
+                    SellOMatScript.DoSellOMatBlock(mapPoint);
+                }
+            }
+        }
 
 
         //[HarmonyPatch(typeof(ShowWorldItemTextUI), nameof(ShowWorldItemTextUI.QueryForEligibleItemsAtPlayerMapPointInternal))]
@@ -236,9 +240,9 @@ namespace OG_Addon.Patches
         //    private static bool Prefix(ShowWorldItemTextUI __instance, Vector2i mapPoint)
         //    {
         //        World.BlockType blockType = ControllerHelper.worldController.world.GetBlockType(mapPoint);
+        //        MelonLoader.MelonLogger.Msg($"{blockType}");
         //        if (ConfigData.GetShouldBlockUseAnimalAnimation(blockType))
         //        {
-        //            MelonLoader.MelonLogger.Msg("QueryForEligibleItemsAtPlayerMapPointInternal");
         //            if (Globals.player.IsPlayerDead())
         //            {
         //                if (__instance.visibleMessages > 0)

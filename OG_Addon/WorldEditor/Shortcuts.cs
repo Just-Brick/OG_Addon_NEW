@@ -74,7 +74,15 @@ namespace OG_Addon.WorldEditor
                             newPosition.x = world.worldBoundsRightX;
                         kukouriCamera.myTransform.position = newPosition;
                     }
-                    
+                    else if (CtrlPressed && !ShiftPressed && !AltPressed && Input.GetKeyDown(KeyCode.Z))
+                    {
+                        EditorLogic.Undo();
+                    }
+                    else if (CtrlPressed && !ShiftPressed && !AltPressed && Input.GetKeyDown(KeyCode.Y))
+                    {
+                        EditorLogic.Redo();
+                    }
+
                     // UI
                     if (CtrlPressed)
                     {
@@ -107,6 +115,10 @@ namespace OG_Addon.WorldEditor
                     else if (Input.GetKeyDown(ConfigData.belt3ButtonKeyCode))
                     {
                         ControllerHelper.beltControl.BeltSlotButtonPressed();
+                    }
+                    else if (Input.GetKeyDown(ConfigData.belt4ButtonKeyCode) && playerData.IsItemAvailable(World.BlockType.WeaponWiringTool, PlayerData.InventoryItemType.Weapon))
+                    {
+                        ControllerHelper.beltControl.EquipAndSelectWiringTool();
                     }
 
                     EditorLogic.OnMouse();

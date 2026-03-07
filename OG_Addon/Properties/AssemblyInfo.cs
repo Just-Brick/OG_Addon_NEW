@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 // Общие сведения об этой сборке предоставляются следующим набором
 // набора атрибутов. Измените значения этих атрибутов для изменения сведений,
 // связанные со сборкой.
-[assembly: MelonInfo(typeof(OG_Addon.Main), "OGPS Addon", "0.4.0", "Nekto")]
+[assembly: MelonInfo(typeof(OG_Addon.Main), "OGPS Addon", OG_Addon.Globals.ADDON_VERSION, "Nekto")]
 [assembly: MelonGame("Kukouri", "Pixel Worlds")]
 [assembly: MelonAuthorColor(System.ConsoleColor.Red)]
 #if DEBUG
@@ -20,7 +20,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("Kukouri")]
 [assembly: AssemblyProduct("OG_Addon")]
-[assembly: AssemblyCopyright("Copyright © Kukouri Mobile Entertainment 2025")]
+[assembly: AssemblyCopyright("Copyright © Kukouri Mobile Entertainment 2026")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
