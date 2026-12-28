@@ -3,6 +3,7 @@ using Il2CppBasicTypes;
 using Il2CppPrime31.ZestKit;
 using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace OG_Addon.UI
 {
@@ -118,6 +119,16 @@ namespace OG_Addon.UI
             if (nController.notificationsIndex >= nController.notifications.Length)
             {
                 nController.notificationsIndex = 0;
+            }
+        }
+
+        public static void DoPopupNotification(string title, string description)
+        {
+            if (ControllerHelper.rootUI != null)
+            {
+                InfoPopupUI.SetupInfoPopup(title, description);
+                //ControllerHelper.rootUI.OnOrOffMenu(Il2CppInterop.Runtime.Il2CppType.Of<InfoPopupUI>());
+                InfoPopupUI.ForceShowMenu();
             }
         }
     }

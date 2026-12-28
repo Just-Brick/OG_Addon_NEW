@@ -1,11 +1,13 @@
 ﻿using HarmonyLib;
 using Il2Cpp;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppKernys.Bson;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using static Il2Cpp.UISpriteStorage;
 using static MelonLoader.MelonLogger;
 
 namespace OG_Addon.Patches
@@ -285,5 +287,36 @@ namespace OG_Addon.Patches
             }
             return false;
         }
+
+        //[HarmonyPatch(typeof(GenericStorage), nameof(GenericStorage.HelperGetBlockSprite))]
+        //private static class GenericStorage_HelperGetBlockSpritePrefix
+        //{
+        //    private static bool Prefix(ref Sprite __result, World.BlockType blockType, int frameIndex = 0)
+        //    {
+        //        if (blockType == World.BlockType.MiningGemStoneOpal)
+        //        {
+        //            __result = Globals.cachedWebSprites["stoneopal0"];
+        //            return false;
+        //        }
+        //        return true;
+        //    }
+        //}
+
+
+
+        //[HarmonyPatch(typeof(GenericStorage), nameof(GenericStorage.HelperGetBlockEffectSprites))]
+        //private static class GenericStorage_HelperGetBlockEffectSpritesPrefix
+        //{
+        //    private static bool Prefix(ref Il2CppReferenceArray<Sprite> __result, World.BlockType blockType)
+        //    {
+        //        if (blockType == World.BlockType.MiningGemStoneOpal)
+        //        {
+        //            var newSprites = new Sprite[] { Globals.cachedWebSprites["stoneopal100"] };
+        //            __result = newSprites;
+        //            return false;
+        //        }
+        //        return true;
+        //    }
+        //}
     }
 }

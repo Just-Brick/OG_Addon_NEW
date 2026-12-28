@@ -1,6 +1,7 @@
 ﻿using Il2Cpp;
 using MelonLoader;
 using System.Collections;
+using System.IO;
 using UnityEngine;
 using UnityEngine.Networking;
 using static OG_Addon.Globals;
@@ -33,6 +34,34 @@ namespace OG_Addon
             }
 
             www.Dispose();
+        }
+
+        public IEnumerator LoadSpriteFromURL(string imageUrl, HideFlags hideFlags)
+        {
+            UnityWebRequest request = UnityWebRequestTexture.GetTexture(imageUrl);
+            yield return request.SendWebRequest();
+
+            if (request.result == UnityWebRequest.Result.Success)
+            {
+                Texture2D texture = request.downloadHandler.Cast<DownloadHandlerTexture>().texture;
+                texture.filterMode = FilterMode.Point;
+
+
+                // Create sprite from texture
+                Sprite newSprite = Sprite.Create(
+                    texture,
+                    new Rect(0, 0, texture.width, texture.height),
+                    new Vector2()
+                );
+                newSprite.hideFlags = hideFlags;
+
+                string fileName = Path.GetFileNameWithoutExtension(imageUrl);
+                cachedWebSprites.Add(fileName, newSprite);
+            }
+            else
+            {
+                Debug.LogError("Failed to download: " + request.error);
+            }
         }
     }
 }

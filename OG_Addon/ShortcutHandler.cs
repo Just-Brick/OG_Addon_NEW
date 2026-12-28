@@ -1,8 +1,15 @@
 ﻿using Il2Cpp;
 using Il2CppBasicTypes;
 using Il2CppInterop.Runtime;
+using Il2CppKernys.Bson;
+using Il2CppSystem.IO;
+using Il2CppSystem.Security.Util;
 using Il2CppTMPro;
+using MelonLoader;
+using OG_Addon.Patches;
+using OG_Addon.UI;
 using System;
+using System.IO;
 using UnityEngine;
 using static OG_Addon.Globals;
 
@@ -27,6 +34,10 @@ namespace OG_Addon
                     AsynchronousClient.serverAddress = BuildHelper.developmentEndpoint;
                 ControllerHelper.networkClient?.DoHardReconnect(HardReconnectReason.None);
                 MelonLoader.MelonLogger.Msg($"Reconnecting on : {AsynchronousClient.serverAddress}");
+            }
+
+            if (Input.GetKeyDown(KeyCode.F12))
+            {
             }
 #endif
             if (Input.GetKeyDown((KeyCode)289) && world != null)
@@ -181,16 +192,12 @@ namespace OG_Addon
                     orders.PreviousPageButtonPressed();
                 }
             }
-            else if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))
+            // Let Space reach the editor unless the item pack window is actually open.
+            else if ((Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return)) &&
+                     FindObjectOfType<OpenItemPackUI>() is OpenItemPackUI pack)
             {
-                OpenItemPackUI openItemPackUI = FindObjectOfType<OpenItemPackUI>();
-                if (openItemPackUI != null)
-                {
-                    if (!LoadingScreenController.instance.IsLoading())
-                    {
-                        openItemPackUI.ReBuy();
-                    }
-                }
+                if (!LoadingScreenController.instance.IsLoading())
+                    pack.ReBuy();
             }
 
             // Editor

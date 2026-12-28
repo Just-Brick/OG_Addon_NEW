@@ -15,11 +15,12 @@ namespace OG_Addon.WorldEditor
 {
     public class Networking
     {
-        public static void SendAdminOpenedEditor(bool enabled)
+        public static void SendEditorState(bool enabled)
         {
             OutgoingMessages.AddOneMessageToList(new BSONObject()
             {
                 ["ID"] = "EditorOpened",
+                ["ack"] = true,
                 ["E"] = enabled
             });
         }
@@ -41,36 +42,51 @@ namespace OG_Addon.WorldEditor
             });
         }
 
-        public static void FillAreaWithStructure(Vector2i mapPoint0, byte[] snapshotCompressed)
+        public static void FillAreaWithStructure(Vector2i mapPoint0, byte[] snapshotCompressed, bool saveHistory, Vector2i? source = null, bool cut = false, bool allowOverride = true, int turns = 0, bool mirrorX = false)
         {
-            OutgoingMessages.AddOneMessageToList(new BSONObject()
+            var packet = new BSONObject()
             {
                 ["ID"] = "EdiFS",
+                ["SH"] = saveHistory,
                 ["x0"] = mapPoint0.x,
                 ["y0"] = mapPoint0.y,
                 ["W"] = new BSONValue(snapshotCompressed),
-                ["CO"] = true // can overwrite blocks
-            });
-        }
-
-        public static void SendSelectionRect(World.BlockType tile, Vector2i mapPoint0, Vector2i mapPoint)
-        {
-            OutgoingMessages.AddIfDoesNotContain(new BSONObject()
+                ["CO"] = allowOverride
+            };
+            if (source.HasValue)
             {
-                ["ID"] = "EdiSSR",
-                ["x0"] = mapPoint0.x,
-                ["y0"] = mapPoint0.y,
-                ["x"] = mapPoint.x,
-                ["y"] = mapPoint.y,
-                [NetStrings.BlockType] = (int)tile
+                packet["srcX"] = source.Value.x;
+                packet["srcY"] = source.Value.y;
+                packet["cut"] = cut;
+                if (turns != 0) packet["rot"] = turns;
+                if (mirrorX) packet["mirrorX"] = true;
+            }
+            OutgoingMessages.AddOneMessageToList(packet);
+        }
+
+        public static void SendSelectionRect(Vector2i start, Vector2i end)
+        {
+            OutgoingMessages.AddOneMessageToList(new BSONObject()
+            {
+                ["ID"] = "EdiSSR", ["E"] = true,
+                ["x0"] = start.x, ["y0"] = start.y,
+                ["x"] = end.x, ["y"] = end.y
             });
         }
 
-        public static void SendMouseCursorPosition(Vector2i mapPoint) // for the future (co-op editing)
+        public static void SendMouseCursorPosition(Vector2i point)
         {
-            BSONObject bson = new BSONObject() { ["ID"] = "EdiCP" };
-            mapPoint.StoreToBSON(bson);
-            OutgoingMessages.AddOneMessageToList(bson);
+            var packet = new BSONObject { ["ID"] = "EdiCP", ["E"] = true };
+            point.StoreToBSON(packet);
+            OutgoingMessages.AddOneMessageToList(packet);
+        }
+
+        public static void HidePresence(bool selectionOnly)
+        {
+            OutgoingMessages.AddOneMessageToList(new BSONObject
+            {
+                ["ID"] = selectionOnly ? "EdiSSR" : "EdiCP", ["E"] = false
+            });
         }
     }
 }

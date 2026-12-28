@@ -144,8 +144,30 @@ namespace OG_Addon.Patches
                             handleThisPacket = false;
                             break;
 
+                        case "EdiOpen":
+                            handleThisPacket = false;
+                            EditorLogic.OnEditorApproved();
+                            break;
+
+                        case "EdiClose":
+                            handleThisPacket = false;
+                            EditorLogic.QuitEditor(remote: true);
+                            if (packet.ContainsKey("msg")) UI.UI.DoPopupNotification("WORLD EDITOR", packet["msg"].stringValue);
+                            break;
+
+                        case "EdiConflict":
+                            UI.UI.DoPopupNotification("WORLD EDITOR", packet["msg"].stringValue);
+                            handleThisPacket = false;
+                            break;
+
+                        case "EdiCP":
+                        case "EdiSSR":
+                            EditorLogic.ReceivePresence(packet.Cast<BSONObject>());
+                            handleThisPacket = false;
+                            break;
+
                         case "EdiFH":
-                            ResolveEditorFillHistoryMessage(packet);
+                            ResolveEditorFillHistoryMessage(packet.Cast<BSONObject>());
                             handleThisPacket = false;
                             break;
 
@@ -161,6 +183,11 @@ namespace OG_Addon.Patches
 
                         case "SOMAdjust":
                             ResolveAdjustSellOMatItem(packet.Cast<BSONObject>());
+                            handleThisPacket = false;
+                            break;
+
+                        case "HLoading":
+                            ResolverHideLoadingRemote();
                             handleThisPacket = false;
                             break;
 
@@ -521,7 +548,7 @@ namespace OG_Addon.Patches
             }
         }
 
-        private static void ResolveEditorFillHistoryMessage(BSONValue bson)
+        private static void ResolveEditorFillHistoryMessage(BSONObject bson) // "ID" : "EdiFH"
         {
             if (ControllerHelper.networkClient.playerConnectionStatus == PlayerConnectionStatus.InRoom)
             {
@@ -532,7 +559,10 @@ namespace OG_Addon.Patches
                     byte[] compressedBefore = bson["0"].binaryValue;
                     byte[] compressedAfter = bson["1"].binaryValue;
 
-                    if (bson.ContainsKey("x0") && bson.ContainsKey("y0") && bson.ContainsKey("x") && bson.ContainsKey("y"))
+                    EditorLogic.ICommand command = null;
+
+                    if (bson.ContainsKey("x0") && bson.ContainsKey("y0") &&
+                        bson.ContainsKey("x") && bson.ContainsKey("y"))
                     {
                         // Area
                         Vector2i start = new Vector2i(bson["x0"].int32Value, bson["y0"].int32Value);
@@ -540,8 +570,7 @@ namespace OG_Addon.Patches
 
                         string desc = bson.ContainsKey("desc") ? bson["desc"].stringValue : $"Updating area {start}-{end}";
 
-                        var command = new EditorLogic.WorldChangeCommand(start, end, compressedBefore, compressedAfter, desc);
-                        EditorLogic.undoStack.Push(command);
+                        command = new EditorLogic.WorldChangeCommand(start, end, compressedBefore, compressedAfter, desc);
                     }
                     else if (bson.ContainsKey("x") && bson.ContainsKey("y"))
                     {
@@ -550,20 +579,32 @@ namespace OG_Addon.Patches
 
                         string desc = bson.ContainsKey("desc") ? bson["desc"].stringValue : $"Updating block {pos}";
 
-                        var command = new EditorLogic.SingleBlockChangeCommand(pos, compressedBefore, compressedAfter, desc);
-                        EditorLogic.undoStack.Push(command);
+                        command = new EditorLogic.SingleBlockChangeCommand(pos, compressedBefore, compressedAfter, desc);
                     }
 
-                    EditorLogic.undoStack.Clear();
+                    if (command == null)
+                        return;
 
+                    EditorLogic.undoStack.Push(command);
+
+                    // New command makes redo-history inrelevant
+                    EditorLogic.redoStack.Clear();
+
+                    // Limiting redo depth
                     if (EditorLogic.undoStack.Count > EditorLogic.MAX_UNDO_STEPS)
                     {
                         var list = EditorLogic.undoStack.ToList();
-                        list.RemoveAt(0);
+                        list.RemoveAt(list.Count - 1);
+
                         EditorLogic.undoStack = new Stack<EditorLogic.ICommand>(list);
                     }
                 }
             }
+        }
+
+        private static void ResolverHideLoadingRemote()
+        {
+            LoadingScreenController.HideLoading();
         }
     }
 }

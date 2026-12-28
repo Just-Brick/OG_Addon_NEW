@@ -1,9 +1,11 @@
 ﻿using HarmonyLib;
 using Il2Cpp;
 using Il2CppBasicTypes;
+using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppKernys.Bson;
 using Il2CppPrime31.ZestKit;
+using MelonLoader;
 using OG_Addon.Extensions;
 using OG_Addon.Patches;
 using System;

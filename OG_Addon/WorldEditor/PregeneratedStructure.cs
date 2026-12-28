@@ -44,19 +44,23 @@ namespace OG_Addon.WorldEditor
             for (int i = 0; i < Width; i++)
                 for (int j = 0; j < Height; j++)
                 {
-                    var tileBson = tileData[i][j];
+                    var tileBson = tileData[i][j].Cast<BSONObject>();
                     TileData[i][j] = new StoredTileData()
                     {
                         BlockType = (World.BlockType)tileBson["BlockType"].int32Value,
                         BackgroundType = (World.BlockType)tileBson["BackgroundType"].int32Value,
                         WaterType = (World.BlockType)tileBson["WaterType"].int32Value,
                         WiringType = (World.BlockType)tileBson["WiringType"].int32Value,
+                        SeedData = tileBson.ContainsKey("SeedData") && tileBson["SeedData"].valueType != BSONValue.ValueType.None
+                            ? new SeedData(tileBson["SeedData"].Cast<BSONObject>()) : null,
                         BlockBase = tileBson["BlockBase"].valueType == BSONValue.ValueType.None ? null : LoadWorldItemBaseFromBson(tileBson["BlockBase"].Cast<BSONObject>())
                     };
                 }
         }
 
-        public static byte[] SnapshotFromWorld(World world, Vector2i start, Vector2i end)
+        public static byte[] SnapshotFromWorld(World world, Vector2i start, Vector2i end) => Capture(world, start, end).GetBytes();
+
+        internal static PregeneratedStructure Capture(World world, Vector2i start, Vector2i end)
         {
             int minX = Math.Min(start.x, end.x);
             int minY = Math.Min(start.y, end.y);
@@ -84,6 +88,7 @@ namespace OG_Addon.WorldEditor
                             BackgroundType = world.GetBlockBackgroundType(worldX, worldY),
                             WaterType = world.GetBlockWaterType(worldX, worldY),
                             WiringType = world.GetBlockWiringType(worldX, worldY),
+                            SeedData = world.GetSeedDataAt(worldX, worldY),
                             BlockBase = itemData!
                         };
                     }
@@ -95,8 +100,7 @@ namespace OG_Addon.WorldEditor
             }
 
 
-            byte[] bsonData = SimpleBSON.Dump(structure.GetAsBson());
-            return bsonData;
+            return structure;
         }
 
         public static PregeneratedStructure CreateFillStructure(World world, InventoryKey tile, Vector2i start, Vector2i end)
@@ -168,6 +172,8 @@ namespace OG_Addon.WorldEditor
                         ["WiringType"] = (int)tile.WiringType,
                         ["BlockBase"] = tile.BlockBase?.GetAsBSON() ?? new BSONValue()
                     };
+                    if (tile.SeedData != null)
+                        tileBson["SeedData"] = tile.SeedData.GetAsBSON();
                     columnArray.Add(tileBson);
                 }
                 tileDataArray.Add(columnArray);
@@ -195,6 +201,7 @@ namespace OG_Addon.WorldEditor
             public World.BlockType BackgroundType { get; set; } = World.BlockType.None;
             public World.BlockType WaterType { get; set; } = World.BlockType.None;
             public World.BlockType WiringType { get; set; } = World.BlockType.None;
+            public SeedData SeedData { get; set; } = null!;
             public WorldItemBase BlockBase { get; set; } = null!;
             public WiringItemBase WiringBase { get; set; } = null!;
         }

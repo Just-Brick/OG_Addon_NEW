@@ -86,11 +86,12 @@ namespace OG_Addon.Patches
                 }
                 for (int i = 0; i < instance.slots.Count; i++)
                 {
-                    AuctionHouseMainViewSlot val = instance.slots[i];
-                    AuctionItemData item = val.GetItem();
+                    AuctionHouseMainViewSlot viewSlot = instance.slots[i];
+                    AuctionItemData item = viewSlot.GetItem();
                     PickUpResult val2 = Globals.playerData.CanPlayerPick(new CollectableData(item.ik.blockType, item.amount, item.ik.itemType, item.dataClass), true);
-                    val.mainButton.image.sprite = ControllerHelper.uiSpriteStorage.GetGenericButtonSprite((ButtonSprites)17);
-                    //val.mainButton.enabled = false;
+                    viewSlot.mainButton.image.sprite = ControllerHelper.uiSpriteStorage.GetGenericButtonSprite((ButtonSprites)17);
+                    viewSlot.mainLabel.text = TextManager.GetBlockTypeOrSeedName(item.ik); // reset it back, because PWE use same slotview instances even if you change item listing
+                    //viewSlot.mainButton.enabled = false;
                     if (Globals.playerData.CanPlayerAffordByteCoinPrice(item.price))
                     {
                         PickUpResult val3 = val2;
@@ -98,33 +99,26 @@ namespace OG_Addon.Patches
                         switch ((int)val4)
                         {
                             case 0:
-                                val.mainButtonLabel.text = Globals.notificationController.GetNotificationText(NotificationController.NotificationType.StackFull);
+                                viewSlot.mainButtonLabel.text = Globals.notificationController.GetNotificationText(NotificationController.NotificationType.StackFull);
                                 continue;
                             case 2:
-                                val.mainButtonLabel.text = Globals.notificationController.GetNotificationText(NotificationController.NotificationType.StackFull);
+                                viewSlot.mainButtonLabel.text = Globals.notificationController.GetNotificationText(NotificationController.NotificationType.StackFull);
                                 continue;
                             case 1:
-                                val.mainButtonLabel.text = Globals.notificationController.GetNotificationText(NotificationController.NotificationType.InventoryFull);
+                                viewSlot.mainButtonLabel.text = Globals.notificationController.GetNotificationText(NotificationController.NotificationType.InventoryFull);
                                 continue;
                         }
-                        val.mainButton.image.sprite = ControllerHelper.uiSpriteStorage.GetGenericButtonSprite((ButtonSprites)13);
-                        //val.mainButton.enabled = true;
-                        val.mainButtonLabel.text = TextManager.GetLocalizedText("BUY");
+                        viewSlot.mainButton.image.sprite = ControllerHelper.uiSpriteStorage.GetGenericButtonSprite((ButtonSprites)13);
+                        //viewSlot.mainButton.enabled = true;
+                        viewSlot.mainButtonLabel.text = TextManager.GetLocalizedText("BUY");
                     }
+                    string sellerId = item.sellerID; // THIS IS WHERE YOU GET PLAYER ID
+                    string? seller = "Test1";
+                    viewSlot.mainLabel.text += (string.IsNullOrEmpty(seller) ? "" : $" (by {seller})");
                 }
             }
         }
 
-        [HarmonyPatch(typeof(ConfigData), "ShowLoungeWorldInMainMenu")]
-        private static class CD_ShowLounge
-        {
-            private static bool Prefix(ref bool __result, ref TextManager.LanguageSelection languageSelection)
-            {
-                __result = true;
-                languageSelection = TextManager.LanguageSelection.English;
-                return false;
-            }
-        }
 
         [HarmonyPatch(typeof(AuctionHouseUI), "HandleSpecificOrderListLoaded")]
         private static class AuctionHouseUI_OrderListLoaded
@@ -141,6 +135,8 @@ namespace OG_Addon.Patches
                 for (int i = 0; i < instance.slots.Count; i++)
                 {
                     AuctionHouseMainViewSlot slot = instance.slots[i];
+                    AuctionOrderData order = slot.GetOrder();
+
                     if ((slot.priceTabLabel).color == c)
                     {
                         (slot.mainButton).image.sprite = ControllerHelper.uiSpriteStorage.GetGenericButtonSprite((ButtonSprites)13);
@@ -151,7 +147,22 @@ namespace OG_Addon.Patches
                         slot.mainButton.image.sprite = ControllerHelper.uiSpriteStorage.GetGenericButtonSprite((ButtonSprites)17);
                         //slot.mainButton.enabled = false;
                     }
+
+                    string sellerId = order.buyerID; // THIS IS WHERE YOU GET PLAYER ID
+                    string? buyer = "Test1";
+                    slot.mainLabel.text += (string.IsNullOrEmpty(buyer) ? "" : $" (by {buyer})");
                 }
+            }
+        }
+
+        [HarmonyPatch(typeof(ConfigData), "ShowLoungeWorldInMainMenu")]
+        private static class CD_ShowLounge
+        {
+            private static bool Prefix(ref bool __result, ref TextManager.LanguageSelection languageSelection)
+            {
+                __result = true;
+                languageSelection = TextManager.LanguageSelection.English;
+                return false;
             }
         }
 

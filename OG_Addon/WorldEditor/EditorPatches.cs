@@ -24,10 +24,29 @@ namespace OG_Addon.WorldEditor
             }
         }
 
+        // ZoomHelper also recenters the camera independently of UpdateCameraPosition.
+        [HarmonyPatch(typeof(KukouriCamera), nameof(KukouriCamera.ForceUpdatePosition))]
+        private static class KukouriCamera_ForceUpdatePosition
+        {
+            private static bool Prefix(KukouriCamera __instance) => !EditorLogic.IsFreeCamera(__instance);
+        }
+
+        private static void UpdateTakeButton(AuctionHouseMainViewSlot slot, PlayerData.InventoryKey ik)
+        {
+            bool owned = playerData.IsItemAvailable(ik);
+            bool full = !owned && playerData.GetCurrentFreeSlotsCount() < 1;
+            slot.mainButtonLabel.text = full
+                ? Globals.notificationController.GetNotificationText(NotificationController.NotificationType.InventoryFull)
+                : TextManager.GetLocalizedText(owned ? "ITEM_TAKEN" : "BUTTON_TAKE_ITEM");
+            var color = slot.mainButton.image.color;
+            color.a = owned || full ? 0.5f : 1f;
+            slot.mainButton.image.color = color;
+        }
+
         [HarmonyPatch(typeof(AuctionHouseMainViewSlot), nameof(AuctionHouseMainViewSlot.UpdateItem))]
         private static class AuctionHouseSlot_UpdateItem
         {
-            private static void Prefix(AuctionHouseMainViewSlot __instance, PlayerData.InventoryKey ik)
+            private static void Postfix(AuctionHouseMainViewSlot __instance, PlayerData.InventoryKey ik)
             {
                 if (EditorLogic.IsRunning())
                 {
@@ -39,10 +58,7 @@ namespace OG_Addon.WorldEditor
                         }
                         else
                         {
-                            __instance.mainButtonLabel.text = TextManager.GetLocalizedText("BUTTON_TAKE_ITEM");
-                            var buf = __instance.mainButton.image.color;
-                            buf.a = playerData.IsItemAvailable(ik) ? 0.5f : 1f;
-                            __instance.mainButton.image.color = buf;
+                            UpdateTakeButton(__instance, ik);
                         }
                     }
                     else
@@ -65,14 +81,19 @@ namespace OG_Addon.WorldEditor
                         var ik = __instance.GetOrder().ik;
                         if (EditorLogic.SupportedItemType(ik.itemType))
                         {
-                            if (!playerData.IsItemAvailable(ik))
-                                playerData.AddItemToInventory(ik, InventoryDataFactory.SpawnDataClassForEnum(ik.blockType));
-                            EditorLogic.SelectBeltItem(ik, validateInventory: false);
+                            bool taking = !playerData.IsItemAvailable(ik);
+                            bool selected = EditorLogic.TrySelectBeltItem(ik);
+                            UpdateTakeButton(__instance, ik);
+                            if (!selected) return false;
                             notificationController.MakeUINotification(NotificationController.NotificationType.ItemTaken, __instance.mainButton.transform);
-                            __instance.mainButtonLabel.text = TextManager.GetLocalizedText("ITEM_TAKEN");
-                            var buf = __instance.mainButton.image.color;
-                            buf.a = 0.5f;
-                            __instance.mainButton.image.color = buf;
+                            if (taking && playerData.GetCurrentFreeSlotsCount() < 1)
+                            {
+                                foreach (var slot in UnityEngine.Object.FindObjectsOfType<AuctionHouseMainViewSlot>())
+                                {
+                                    if (slot.order != null && slot.GetCurrentSlotType() == AuctionHouseMainViewSlot.SlotType.SelectItemForOrder)
+                                        UpdateTakeButton(slot, slot.GetOrder().ik);
+                                }
+                            }
                             return false;
                         }
                     }

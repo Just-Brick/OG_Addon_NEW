@@ -26,7 +26,7 @@ namespace OG_Addon.WorldEditor
         {
             if (CtrlPressed && ShiftPressed && Input.GetKeyDown(KeyCode.E))
             {
-                if (player != null && rootUI != null && playerData.IsPlayerCurrentlyAdmin())
+                if (player != null && rootUI != null)
                 {
                     audioManager.PlaySFX(AudioManager.SoundType.CardGameSelectCard);
                     if (EditorLogic.IsRunning())
@@ -35,7 +35,7 @@ namespace OG_Addon.WorldEditor
                     }
                     else
                     {
-                        EditorLogic.RunEditor();
+                        EditorLogic.RequestEditor();
                     }
                     return true;
                 }
@@ -44,37 +44,7 @@ namespace OG_Addon.WorldEditor
             {
                 if (rootUI.GetTopMostMenuItem() == type_gameplayUI)
                 {
-                    Vector3 newPosition;
-                    if (Input.GetKey(ConfigData.jumpButtonKeyCode))
-                    {
-                        newPosition = kukouriCamera.myTransform.position + kukouriCamera.myTransform.up * Config.GetFreecamSpeed() * Time.deltaTime;
-                        if (newPosition.y > world.worldBoundsTopY)
-                            newPosition.y = world.worldBoundsTopY;
-                        kukouriCamera.myTransform.position = newPosition;
-                    }
-                    else if (Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.S))
-                    {
-                        newPosition = kukouriCamera.myTransform.position - kukouriCamera.myTransform.up * Config.GetFreecamSpeed() * Time.deltaTime;
-                        if (newPosition.y < world.worldBoundsBottomY)
-                            newPosition.y = world.worldBoundsBottomY;
-                        kukouriCamera.myTransform.position = newPosition;
-                    }
-
-                    if (Input.GetKey(ConfigData.leftButtonKeyCode))
-                    {
-                        newPosition = kukouriCamera.myTransform.position - kukouriCamera.myTransform.right * Config.GetFreecamSpeed() * Time.deltaTime;
-                        if (newPosition.x < world.worldBoundsLeftX)
-                            newPosition.x = world.worldBoundsLeftX;
-                        kukouriCamera.myTransform.position = newPosition;
-                    }
-                    else if (Input.GetKey(ConfigData.rightButtonKeyCode))
-                    {
-                        newPosition = kukouriCamera.myTransform.position + kukouriCamera.myTransform.right * Config.GetFreecamSpeed() * Time.deltaTime;
-                        if (newPosition.x > world.worldBoundsRightX)
-                            newPosition.x = world.worldBoundsRightX;
-                        kukouriCamera.myTransform.position = newPosition;
-                    }
-                    else if (CtrlPressed && !ShiftPressed && !AltPressed && Input.GetKeyDown(KeyCode.Z))
+                    if (CtrlPressed && !ShiftPressed && !AltPressed && Input.GetKeyDown(KeyCode.Z))
                     {
                         EditorLogic.Undo();
                     }
@@ -97,10 +67,10 @@ namespace OG_Addon.WorldEditor
                             if (blockType != World.BlockType.None)
                             {
                                 PlayerData.InventoryKey ik = new PlayerData.InventoryKey(blockType);
-                                if (!playerData.IsItemAvailable(ik))
-                                    playerData.AddItemToInventory(ik, InventoryDataFactory.SpawnDataClassForEnum(ik.blockType));
-                                EditorLogic.SelectBeltItem(ik, validateInventory: false);
-                                notificationController.MakeNotification(NotificationController.NotificationType.ItemTaken, targetMP);
+                                var result = EditorLogic.TrySelectBeltItem(ik)
+                                    ? NotificationController.NotificationType.ItemTaken
+                                    : NotificationController.NotificationType.InventoryFull;
+                                notificationController.MakeNotification(result, targetMP);
                             }
                         }
                     }
@@ -121,6 +91,16 @@ namespace OG_Addon.WorldEditor
                         ControllerHelper.beltControl.EquipAndSelectWiringTool();
                     }
 
+                    if (CtrlPressed && !ShiftPressed && !AltPressed && EditorLogic.IsSelecting())
+                    {
+                        bool cut = Input.GetKeyDown(KeyCode.X);
+                        if (cut || Input.GetKeyDown(KeyCode.C))
+                        {
+                            EditorLogic.BeginPlacement(cut);
+                            return true;
+                        }
+                    }
+
                     EditorLogic.OnMouse();
                 }
             }
@@ -129,36 +109,68 @@ namespace OG_Addon.WorldEditor
             return false;
         }
 
-        private static bool isPanning = false;
+        private static bool helpShownThisSession;
+        private static bool isPanning;
         private static Vector3 lastMousePosition;
 
-        public static void HandleCameraPanning()
+        // Run every frame, even when a global shortcut consumes a movement key.
+        internal static void UpdateCameraAndHelp()
         {
-            if (Input.GetMouseButtonDown(2))
+            if (EditorHelp.IsOpen)
+            {
+                if (Input.GetKeyDown(KeyCode.F1) || Input.GetKeyDown(KeyCode.Escape)) EditorHelp.Close();
+                return;
+            }
+
+            if (!EditorLogic.IsRunning() || rootUI == null || world == null || kukouriCamera == null ||
+                rootUI.GetTopMostMenuItem() != type_gameplayUI)
+            {
+                isPanning = false;
+                return;
+            }
+
+            if (!helpShownThisSession || Input.GetKeyDown(KeyCode.F1))
+            {
+                isPanning = false;
+                EditorHelp.Show();
+                helpShownThisSession = true;
+                return;
+            }
+
+            var camera = kukouriCamera.myTransform;
+            bool up = Input.GetKey(ConfigData.jumpButtonKeyCode) &&
+                !(ConfigData.jumpButtonKeyCode == KeyCode.Space && EditorLogic.IsSelecting());
+            bool down = Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.S);
+            int x = (Input.GetKey(ConfigData.rightButtonKeyCode) ? 1 : 0)
+                - (Input.GetKey(ConfigData.leftButtonKeyCode) ? 1 : 0);
+            int y = (up ? 1 : 0) - (down ? 1 : 0);
+            Vector3 move = Vector3.zero;
+            if (x != 0 || y != 0)
+            {
+                float speed = EditorConfig.CameraSpeed * (ShiftPressed ? EditorConfig.FastMultiplier : 1f);
+                move = (camera.right * x + camera.up * y).normalized * (speed * Time.unscaledDeltaTime);
+            }
+
+            if (Input.GetMouseButtonDown(2) && !CtrlPressed &&
+                (EditorLogic.IsPlacing || !Input.GetMouseButton(0)))
             {
                 isPanning = true;
                 lastMousePosition = Input.mousePosition;
             }
-
-            if (Input.GetMouseButtonUp(2))
-            {
-                isPanning = false;
-            }
-
             if (isPanning)
             {
-                Vector3 mouseDelta = Input.mousePosition - lastMousePosition;
-                Vector3 move = new Vector3(-mouseDelta.x, -mouseDelta.y, 0f) * Config.mcSpeed * Time.deltaTime;
-                Vector3 newPosition = kukouriCamera.myTransform.position + move;
-
-                newPosition.x = Mathf.Clamp(newPosition.x, world.worldBoundsLeftX, world.worldBoundsRightX);
-                newPosition.y = Mathf.Clamp(newPosition.y, world.worldBoundsBottomY, world.worldBoundsTopY);
-
-                kukouriCamera.myTransform.position = newPosition;
-
-                lastMousePosition = Input.mousePosition;
+                var mouse = Input.mousePosition;
+                // Pixel displacement already accounts for elapsed time.
+                move += (lastMousePosition - mouse) * EditorConfig.PanUnitsPerPixel;
+                lastMousePosition = mouse;
+                isPanning = Input.GetMouseButton(2);
             }
-        }
 
+            if (move.x == 0f && move.y == 0f) return;
+            var position = camera.position;
+            position.x = Mathf.Clamp(position.x + move.x, world.worldBoundsLeftX, world.worldBoundsRightX);
+            position.y = Mathf.Clamp(position.y + move.y, world.worldBoundsBottomY, world.worldBoundsTopY);
+            camera.position = position;
+        }
     }
 }

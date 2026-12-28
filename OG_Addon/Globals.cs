@@ -7,7 +7,7 @@ namespace OG_Addon
 {
     public class Globals
     {
-        public const string ADDON_VERSION = "0.5.1";
+        public const string ADDON_VERSION = "0.5.2";
 
         public static Player player { get => ControllerHelper.worldController?.player; }
         public static PlayerData playerData { get => StaticPlayer.playerData; }
@@ -28,6 +28,7 @@ namespace OG_Addon
 
         // Dicts
         public static Dictionary<string, AudioClip> cachedAudio = new Dictionary<string, AudioClip>();
+        public static Dictionary<string, Sprite> cachedWebSprites = new Dictionary<string, Sprite>();
 
         // Lists
         public static List<string> msgHistory = new List<string>();
